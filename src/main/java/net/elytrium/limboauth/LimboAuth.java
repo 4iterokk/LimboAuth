@@ -112,6 +112,7 @@ import net.elytrium.limboauth.listener.AuthListener;
 import net.elytrium.limboauth.listener.BackendEndpointsListener;
 import net.elytrium.limboauth.model.RegisteredPlayer;
 import net.elytrium.limboauth.model.SQLRuntimeException;
+import net.elytrium.limboauth.transfer.DatabaseTransfer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.ComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -166,6 +167,7 @@ public class LimboAuth {
   private final LimboFactory factory;
   private final FloodgateApiHolder floodgateApi;
   private final Map<String, AuthSessionHandler> authenticatingPlayers;
+  private final DatabaseTransfer databaseTransfer;
 
   @Nullable
   private Component loginPremium;
@@ -200,6 +202,7 @@ public class LimboAuth {
     this.configFile = new File(this.dataDirectoryFile, "config.yml");
 
     this.authenticatingPlayers = new ConcurrentHashMap<>();
+    this.databaseTransfer = new DatabaseTransfer(this);
     this.factory = (LimboFactory) this.server.getPluginManager().getPlugin("limboapi").flatMap(PluginContainer::getInstance).orElseThrow();
 
     if (this.server.getPluginManager().getPlugin("floodgate").isPresent()) {
@@ -462,15 +465,25 @@ public class LimboAuth {
   }
 
   public void migrateDb(Dao<?, ?> dao) {
+    if (!this.migrateDb(dao, Settings.IMP.DATABASE.STORAGE_TYPE, Settings.IMP.DATABASE.DATABASE)) {
+      LOGGER.error("WRONG DATABASE TYPE.");
+      this.server.shutdown();
+    }
+  }
+
+  /**
+   * Adds missing columns to the table of the given DAO.
+   *
+   * @return false if the database type is not supported.
+   */
+  public boolean migrateDb(Dao<?, ?> dao, DatabaseLibrary databaseLibrary, String database) {
     TableInfo<?, ?> tableInfo = dao.getTableInfo();
 
     Set<FieldType> tables = new HashSet<>();
     Collections.addAll(tables, tableInfo.getFieldTypes());
 
     String findSql;
-    String database = Settings.IMP.DATABASE.DATABASE;
     String tableName = tableInfo.getTableName();
-    DatabaseLibrary databaseLibrary = Settings.IMP.DATABASE.STORAGE_TYPE;
     switch (databaseLibrary) {
       case SQLITE: {
         findSql = "SELECT name FROM PRAGMA_TABLE_INFO('" + tableName + "')";
@@ -490,9 +503,7 @@ public class LimboAuth {
         break;
       }
       default: {
-        LOGGER.error("WRONG DATABASE TYPE.");
-        this.server.shutdown();
-        return;
+        return false;
       }
     }
 
@@ -528,6 +539,8 @@ public class LimboAuth {
     } catch (Exception e) {
       throw new SQLRuntimeException(e);
     }
+
+    return true;
   }
 
   public void cacheAuthUser(Player player) {
@@ -955,12 +968,29 @@ public class LimboAuth {
     return this.connectionSource;
   }
 
+  public Path getDataDirectory() {
+    return this.dataDirectory;
+  }
+
+  public DatabaseTransfer getDatabaseTransfer() {
+    return this.databaseTransfer;
+  }
+
+  public void clearAuthCaches() {
+    this.cachedAuthChecks.clear();
+    this.premiumCache.clear();
+  }
+
   public Dao<RegisteredPlayer, String> getPlayerDao() {
     return this.playerDao;
   }
 
   private static void setLogger(Logger logger) {
     LOGGER = logger;
+  }
+
+  public static Logger getLogger() {
+    return LOGGER;
   }
 
   private static void setSerializer(Serializer serializer) {

@@ -364,6 +364,8 @@ public class Settings extends YamlConfig {
       public CommandPermissionState FORCE_UNREGISTER = CommandPermissionState.PERMISSION;
       @Comment("Permission: limboauth.admin.reload")
       public CommandPermissionState RELOAD = CommandPermissionState.PERMISSION;
+      @Comment("Permission: limboauth.admin.database")
+      public CommandPermissionState DATABASE = CommandPermissionState.PERMISSION;
       @Comment("Permission: limboauth.admin.help")
       public CommandPermissionState HELP = CommandPermissionState.TRUE;
     }
@@ -503,6 +505,33 @@ public class Settings extends YamlConfig {
       public String DESTROY_SESSION_SUCCESSFUL = "{PRFX} &eYour session is now destroyed, you'll need to log in again after reconnecting.";
 
       public String MOD_SESSION_EXPIRED = "{PRFX} Your session has expired, log in again.";
+
+      @Comment("{0} - current storage type, {1} - transfer storage type")
+      public String DATABASE_USAGE = "{PRFX} Usage: &6/limboauth database <info|export|import> [type] [skip|replace|wipe] [confirm]"
+          + "{NL}&7 Current database: &6{0}&7, transfer database (database-transfer section): &6{1}"
+          + "{NL}&7 export - copy accounts from the current database to the transfer database"
+          + "{NL}&7 import - copy accounts from the transfer database to the current database"
+          + "{NL}&7 skip - keep accounts that already exist in the target (default)"
+          + "{NL}&7 replace - overwrite accounts that already exist in the target"
+          + "{NL}&7 wipe - delete all accounts from the target before copying";
+      public String DATABASE_ALREADY_RUNNING = "{PRFX} &cA database transfer is already running.";
+      public String DATABASE_UNSUPPORTED_TYPE = "{PRFX} &cStorage type &6{0} &cis not supported for transfers. Use: &6{1}";
+      public String DATABASE_SAME = "{PRFX} &cSource and target are the same database. Change the &6database-transfer &csection in config.yml.";
+      @Comment("{0} - action, {1} - source, {2} - target, {3} - mode, {4} - command to confirm")
+      public String DATABASE_CONFIRM = "{PRFX} &eYou are about to &6{0} &eaccounts from &6{1} &eto &6{2} &ewith mode &6{3}&e."
+          + "{NL}&cThis can overwrite or delete accounts in the target database! &eRun &6{4} &eto continue.";
+      @Comment("{0} - source, {1} - target, {2} - mode")
+      public String DATABASE_STARTED = "{PRFX} &eCopying accounts from &6{0} &eto &6{1} &e(mode: &6{2}&e)...";
+      @Comment("{0} - processed, {1} - total")
+      public String DATABASE_PROGRESS = "{PRFX} &7Processed &6{0}&7/&6{1} &7accounts...";
+      @Comment("{0} - total, {1} - inserted, {2} - updated, {3} - skipped, {4} - seconds, {5} - target")
+      public String DATABASE_SUCCESSFUL = "{PRFX} &aTransfer finished in &6{4}s&a: &6{0} &atotal, &6{1} &ainserted, &6{2} &aupdated, &6{3} &askipped. Target: &6{5}";
+      @Comment("{0} - target storage type")
+      public String DATABASE_SWITCH_HINT = "{PRFX} &7To use the new database set &6storage-type: {0} &7(and connection settings) in the &6database &7section, then restart the proxy.";
+      @Comment("{0} - error message")
+      public String DATABASE_FAILED = "{PRFX} &cTransfer failed: &6{0}&c. See console for details.";
+      @Comment("{0} - storage type, {1} - location, {2} - accounts count")
+      public String DATABASE_INFO_LINE = "{PRFX} &6{0} &7({1}&7): &6{2} &7accounts";
     }
   }
 
@@ -521,6 +550,37 @@ public class Settings extends YamlConfig {
     public String PASSWORD = "password";
     public String DATABASE = "limboauth";
     public String CONNECTION_PARAMETERS = "?autoReconnect=true&initialTimeout=1&useSSL=false";
+  }
+
+  @Create
+  public DATABASE_TRANSFER DATABASE_TRANSFER;
+
+  @Comment({
+      "Second database used by \"/limboauth database export|import\" to move accounts between storage types.",
+      "export - copies accounts from the \"database\" section database to this one,",
+      "import - copies accounts from this database to the \"database\" section database.",
+      "The storage type can also be overridden in the command, e.g. \"/limboauth database export sqlite\"."
+  })
+  public static class DATABASE_TRANSFER {
+
+    @Comment("Database type: mariadb, mysql, postgresql, sqlite or h2.")
+    public DatabaseLibrary STORAGE_TYPE = DatabaseLibrary.MYSQL;
+
+    @Comment({
+        "Only for sqlite and h2: database file name inside the plugin folder.",
+        "Leave empty to use the default file (limboauth.db for sqlite, limboauth-v2.mv.db for h2)."
+    })
+    public String FILE_NAME = "";
+
+    @Comment("Settings for Network-based database (like MySQL, PostgreSQL): ")
+    public String HOSTNAME = "127.0.0.1:3306";
+    public String USER = "user";
+    public String PASSWORD = "password";
+    public String DATABASE = "limboauth";
+    public String CONNECTION_PARAMETERS = "?autoReconnect=true&initialTimeout=1&useSSL=false";
+
+    @Comment("How many accounts are written in one transaction.")
+    public int BATCH_SIZE = 1000;
   }
 
   public static class MD5KeySerializer extends ConfigSerializer<byte[], String> {

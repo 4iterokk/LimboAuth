@@ -64,6 +64,8 @@ public class LimboAuthCommand extends RatelimitedCommand {
           .map(Subcommand::getCommand)
           .filter(str -> str.regionMatches(true, 0, argument, 0, argument.length()))
           .collect(Collectors.toList());
+    } else if (Subcommand.DATABASE.getCommand().equalsIgnoreCase(args[0]) && Subcommand.DATABASE.hasPermission(source)) {
+      return DatabaseSubcommand.suggest(args);
     } else {
       return ImmutableList.of();
     }
@@ -115,7 +117,9 @@ public class LimboAuthCommand extends RatelimitedCommand {
         (LimboAuthCommand parent, CommandSource source, String[] args) -> {
           parent.plugin.reload();
           source.sendMessage(LimboAuth.getSerializer().deserialize(Settings.IMP.MAIN.STRINGS.RELOAD));
-        });
+        }),
+    DATABASE("Import/export accounts between database types.", Settings.IMP.MAIN.COMMAND_PERMISSION_STATE.DATABASE,
+        (LimboAuthCommand parent, CommandSource source, String[] args) -> DatabaseSubcommand.execute(parent.plugin, source, args));
 
     private final String command;
     private final String description;

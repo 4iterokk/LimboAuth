@@ -51,7 +51,24 @@ Test server: [``ely.su``](https://hotmc.ru/minecraft-server-203216)
 - ***limboauth.admin.forceregister* | /forceregister** - Force Registration Account Command
 - ***limboauth.admin.forcelogin* | /forcelogin** - Force Login Account Command
 - ***limboauth.admin.reload* | /lauth reload** - Reload Plugin Command
+- ***limboauth.admin.database* | /lauth database** - Database Import/Export Command
 - ***limboauth.admin.***\* - Gives All Admin Permissions
+
+## Moving accounts between databases
+
+The second database is configured in the `database-transfer` section of `config.yml`
+(storage type, file name for SQLite/H2, host/user/password/database for MySQL, MariaDB, PostgreSQL).
+
+- `/lauth database info` - show both databases and their account counts
+- `/lauth database export [type] [skip|replace|wipe] [confirm]` - copy accounts from the current (`database` section) database to the transfer database
+- `/lauth database import [type] [skip|replace|wipe] [confirm]` - copy accounts from the transfer database to the current database
+
+`type` overrides `database-transfer.storage-type` (h2, sqlite, mysql, mariadb, postgresql).
+Modes: `skip` (default, existing accounts are kept), `replace` (existing accounts are overwritten), `wipe` (target table is cleared first).
+`replace` and `wipe` require `confirm`.
+
+Example, SQLite → MySQL: fill `database-transfer` with the MySQL credentials, run `/lauth database export mysql`,
+then set `database.storage-type: MYSQL` with the same credentials and restart the proxy.
 
 ## Donation
 

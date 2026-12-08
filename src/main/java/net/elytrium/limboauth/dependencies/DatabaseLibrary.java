@@ -126,6 +126,52 @@ public enum DatabaseLibrary {
 
   public ConnectionSource connectToORM(Path dir, String hostname, String database, String user, String password)
       throws ReflectiveOperationException, IOException, SQLException, URISyntaxException {
+    return this.connectToORM(this.stringGetter.getJdbcString(dir, hostname, database), user, password);
+  }
+
+  public ConnectionSource connectToORM(String jdbc, String user, String password)
+      throws ReflectiveOperationException, IOException, SQLException, URISyntaxException {
+    this.initDriver();
+
+    boolean h2 = this.isH2();
+    return new JdbcPooledConnectionSource(this.driver.getInitializer() + jdbc,
+        h2 ? null : user, h2 ? null : password, DatabaseTypeUtils.createDatabaseType(jdbc));
+  }
+
+  /**
+   * Builds the JDBC string for this database type.
+   *
+   * @param fileName custom file name (relative to {@code dir}) for file-based databases, ignored for network ones.
+   *                 Null or empty means the default file.
+   */
+  public String getJdbcString(Path dir, String hostname, String database, String fileName) {
+    if (fileName == null || fileName.isBlank() || !this.isFileBased()) {
+      return this.stringGetter.getJdbcString(dir, hostname, database);
+    }
+
+    Path file = dir.resolve(fileName).toAbsolutePath().normalize();
+    if (this == SQLITE) {
+      return "jdbc:sqlite:" + file;
+    }
+
+    // H2 appends ".mv.db" itself.
+    String path = file.toString();
+    if (path.endsWith(".mv.db")) {
+      path = path.substring(0, path.length() - ".mv.db".length());
+    }
+
+    return "jdbc:h2:" + path;
+  }
+
+  public boolean isFileBased() {
+    return this == SQLITE || this.isH2();
+  }
+
+  public boolean isH2() {
+    return this.baseLibrary == BaseLibrary.H2_V1 || this.baseLibrary == BaseLibrary.H2_V2;
+  }
+
+  private synchronized void initDriver() throws ReflectiveOperationException, IOException, SQLException {
     if (this.driver.getOriginal() == null) {
       IsolatedClassLoader classLoader = new IsolatedClassLoader(new URL[] {this.baseLibrary.getClassLoaderURL()});
       Class<?> driverClass = classLoader.loadClass(
@@ -141,11 +187,6 @@ public enum DatabaseLibrary {
       this.driver.setOriginal((Driver) driverClass.getConstructor().newInstance());
       DriverManager.registerDriver(this.driver);
     }
-
-    String jdbc = this.stringGetter.getJdbcString(dir, hostname, database);
-    boolean h2 = this.baseLibrary == BaseLibrary.H2_V1 || this.baseLibrary == BaseLibrary.H2_V2;
-    return new JdbcPooledConnectionSource(this.driver.getInitializer() + jdbc,
-        h2 ? null : user, h2 ? null : password, DatabaseTypeUtils.createDatabaseType(jdbc));
   }
 
   private static Connection fromDriver(Class<?> connectionClass, String jdbc, String user, String password, boolean register)
