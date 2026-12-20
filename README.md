@@ -62,6 +62,8 @@ The second database is configured in the `database-transfer` section of `config.
 - `/lauth database info` - show both databases and their account counts
 - `/lauth database export [type] [skip|replace|wipe] [confirm]` - copy accounts from the current (`database` section) database to the transfer database
 - `/lauth database import [type] [skip|replace|wipe] [confirm]` - copy accounts from the transfer database to the current database
+- `/lauth database importsql <file> [skip|replace|wipe] [confirm]` - copy accounts from a LimboAuth SQL dump (`.sql` or `.sql.gz`, path relative to the plugin folder) to the current database.
+  Understands dumps of the `AUTH` table made by mysqldump, phpMyAdmin, SQLite `.dump`, H2 `SCRIPT` and pg_dump; the file is parsed, not executed.
 
 `type` overrides `database-transfer.storage-type` (h2, sqlite, mysql, mariadb, postgresql).
 Modes: `skip` (default, existing accounts are kept), `replace` (existing accounts are overwritten), `wipe` (target table is cleared first).
