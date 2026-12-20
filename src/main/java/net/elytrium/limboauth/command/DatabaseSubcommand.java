@@ -19,6 +19,7 @@ package net.elytrium.limboauth.command;
 
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.proxy.ConsoleCommandSource;
+import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.List;
@@ -37,15 +38,17 @@ import net.elytrium.limboauth.transfer.DatabaseTransfer.Mode;
 import net.elytrium.limboauth.transfer.DatabaseTransfer.Result;
 
 /**
- * /limboauth database &lt;info|export|import&gt; [type] [skip|replace|wipe] [confirm].
+ * /limboauth database &lt;info|export|import&gt; [type] [skip|replace|wipe] [confirm],
+ * /limboauth database importsql &lt;file&gt; [skip|replace|wipe] [confirm].
  */
 final class DatabaseSubcommand {
 
   private static final String INFO = "info";
   private static final String EXPORT = "export";
   private static final String IMPORT = "import";
+  private static final String IMPORT_SQL = "importsql";
   private static final String CONFIRM = "confirm";
-  private static final List<String> ACTIONS = List.of(INFO, EXPORT, IMPORT);
+  private static final List<String> ACTIONS = List.of(INFO, EXPORT, IMPORT, IMPORT_SQL);
 
   // &#rrggbb or &<code>
   private static final Pattern LEGACY_CODE = Pattern.compile("&#([0-9a-fA-F]{6})|&([0-9a-fk-orA-FK-OR])");
@@ -97,13 +100,16 @@ final class DatabaseSubcommand {
       return filter(options, args[args.length - 1]);
     }
 
+    if (args.length > 3 && IMPORT_SQL.equalsIgnoreCase(args[1])) {
+      Stream<String> options = Stream.concat(Arrays.stream(Mode.values()).map(mode -> mode.name().toLowerCase(Locale.ROOT)), Stream.of(CONFIRM));
+      return filter(options, args[args.length - 1]);
+    }
+
     return List.of();
   }
 
   static void execute(LimboAuth plugin, CommandSource source, String[] args) {
     Settings.MAIN.STRINGS strings = Settings.IMP.MAIN.STRINGS;
-    DatabaseTransfer transfer = plugin.getDatabaseTransfer();
-
     String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
     if (!ACTIONS.contains(action)) {
       send(source, MessageFormat.format(strings.DATABASE_USAGE,
@@ -111,6 +117,12 @@ final class DatabaseSubcommand {
       return;
     }
 
+    if (IMPORT_SQL.equals(action)) {
+      importSql(plugin, source, args);
+      return;
+    }
+
+    DatabaseTransfer transfer = plugin.getDatabaseTransfer();
     DatabaseLibrary typeOverride = null;
     Mode mode = Mode.SKIP;
     boolean confirmed = false;
@@ -159,18 +171,74 @@ final class DatabaseSubcommand {
       return;
     }
 
+    Mode finalMode = mode;
+    run(plugin, source, from.display(), to, mode,
+        listener -> transfer.transfer(from, to, finalMode, Settings.IMP.DATABASE_TRANSFER.BATCH_SIZE, listener));
+  }
+
+  private static void importSql(LimboAuth plugin, CommandSource source, String[] args) {
+    Settings.MAIN.STRINGS strings = Settings.IMP.MAIN.STRINGS;
+    if (args.length < 3) {
+      send(source, MessageFormat.format(strings.DATABASE_USAGE,
+          typeName(Settings.IMP.DATABASE.STORAGE_TYPE), typeName(Settings.IMP.DATABASE_TRANSFER.STORAGE_TYPE)));
+      return;
+    }
+
+    String fileName = args[2];
+    Mode mode = Mode.SKIP;
+    boolean confirmed = false;
+    for (int i = 3; i < args.length; ++i) {
+      Mode parsedMode = Mode.fromString(args[i]);
+      if (CONFIRM.equalsIgnoreCase(args[i])) {
+        confirmed = true;
+      } else if (parsedMode != null) {
+        mode = parsedMode;
+      } else {
+        send(source, MessageFormat.format(strings.DATABASE_USAGE,
+            typeName(Settings.IMP.DATABASE.STORAGE_TYPE), typeName(Settings.IMP.DATABASE_TRANSFER.STORAGE_TYPE)));
+        return;
+      }
+    }
+
+    // Only files inside the plugin folder can be read.
+    Path dataDirectory = plugin.getDataDirectory().toAbsolutePath().normalize();
+    Path file = dataDirectory.resolve(fileName).normalize();
+    if (!file.startsWith(dataDirectory) || file.equals(dataDirectory)) {
+      send(source, MessageFormat.format(strings.DATABASE_SQL_FILE_INVALID, fileName));
+      return;
+    }
+
+    DatabaseTransfer transfer = plugin.getDatabaseTransfer();
+    Endpoint active = transfer.activeEndpoint();
+    if (!DatabaseTransfer.SUPPORTED_TYPES.contains(active.type())) {
+      send(source, MessageFormat.format(strings.DATABASE_UNSUPPORTED_TYPE, typeName(active.type()), DatabaseTransfer.supportedTypesString()));
+      return;
+    }
+
+    if (mode != Mode.SKIP && !confirmed) {
+      String command = "/limboauth database " + IMPORT_SQL + " " + fileName + " " + mode.name().toLowerCase(Locale.ROOT) + " " + CONFIRM;
+      send(source, MessageFormat.format(strings.DATABASE_CONFIRM, IMPORT, fileName, active.display(), mode.name().toLowerCase(Locale.ROOT), command));
+      return;
+    }
+
+    Mode finalMode = mode;
+    run(plugin, source, fileName, active, mode,
+        listener -> transfer.importSql(file, active, finalMode, Settings.IMP.DATABASE_TRANSFER.BATCH_SIZE, listener));
+  }
+
+  private static void run(LimboAuth plugin, CommandSource source, String fromDisplay, Endpoint to, Mode mode, TransferTask task) {
+    Settings.MAIN.STRINGS strings = Settings.IMP.MAIN.STRINGS;
+    DatabaseTransfer transfer = plugin.getDatabaseTransfer();
     if (!transfer.tryLock()) {
       send(source, strings.DATABASE_ALREADY_RUNNING);
       return;
     }
 
-    Mode finalMode = mode;
-    broadcast(plugin, source, MessageFormat.format(strings.DATABASE_STARTED, from.display(), to.display(), mode.name().toLowerCase(Locale.ROOT)));
+    broadcast(plugin, source, MessageFormat.format(strings.DATABASE_STARTED, fromDisplay, to.display(), mode.name().toLowerCase(Locale.ROOT)));
     plugin.getServer().getScheduler().buildTask(plugin, () -> {
       try {
-        Result result = transfer.transfer(from, to, finalMode, Settings.IMP.DATABASE_TRANSFER.BATCH_SIZE,
-            (processed, total) -> broadcast(plugin, source, MessageFormat.format(strings.DATABASE_PROGRESS,
-                String.valueOf(processed), String.valueOf(total))));
+        Result result = task.run((processed, total) -> broadcast(plugin, source, MessageFormat.format(strings.DATABASE_PROGRESS,
+            String.valueOf(processed), String.valueOf(total))));
 
         if (to.active()) {
           // Cached sessions and premium states may not match the imported accounts anymore.
@@ -184,7 +252,7 @@ final class DatabaseSubcommand {
           broadcast(plugin, source, MessageFormat.format(strings.DATABASE_SWITCH_HINT, typeName(to.type())));
         }
       } catch (Throwable throwable) {
-        LimboAuth.getLogger().error("Database transfer from {} to {} failed.", from.display(), to.display(), throwable);
+        LimboAuth.getLogger().error("Database transfer from {} to {} failed.", fromDisplay, to.display(), throwable);
         broadcast(plugin, source, MessageFormat.format(strings.DATABASE_FAILED, rootMessage(throwable)));
       } finally {
         transfer.unlock();
@@ -271,6 +339,12 @@ final class DatabaseSubcommand {
     if (!(source instanceof ConsoleCommandSource)) {
       send(plugin.getServer().getConsoleCommandSource(), message);
     }
+  }
+
+  @FunctionalInterface
+  private interface TransferTask {
+
+    Result run(DatabaseTransfer.ProgressListener listener) throws Exception;
   }
 
   private static List<String> filter(Stream<String> options, String prefix) {

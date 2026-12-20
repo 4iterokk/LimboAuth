@@ -508,14 +508,18 @@ public class Settings extends YamlConfig {
 
       @Comment("{0} - current storage type, {1} - transfer storage type")
       public String DATABASE_USAGE = "{PRFX} Usage: &6/limboauth database <info|export|import> [type] [skip|replace|wipe] [confirm]"
+          + "{NL}&6/limboauth database importsql <file> [skip|replace|wipe] [confirm]"
           + "{NL}&7 Current database: &6{0}&7, transfer database (database-transfer section): &6{1}"
           + "{NL}&7 export - copy accounts from the current database to the transfer database"
           + "{NL}&7 import - copy accounts from the transfer database to the current database"
+          + "{NL}&7 importsql - copy accounts from a LimboAuth SQL dump (.sql or .sql.gz) in the plugin folder to the current database"
           + "{NL}&7 skip - keep accounts that already exist in the target (default)"
           + "{NL}&7 replace - overwrite accounts that already exist in the target"
           + "{NL}&7 wipe - delete all accounts from the target before copying";
       public String DATABASE_ALREADY_RUNNING = "{PRFX} &cA database transfer is already running.";
       public String DATABASE_UNSUPPORTED_TYPE = "{PRFX} &cStorage type &6{0} &cis not supported for transfers. Use: &6{1}";
+      @Comment("{0} - file name")
+      public String DATABASE_SQL_FILE_INVALID = "{PRFX} &cFile &6{0} &cmust be inside the plugin folder.";
       public String DATABASE_SAME = "{PRFX} &cSource and target are the same database. Change the &6database-transfer &csection in config.yml.";
       @Comment("{0} - action, {1} - source, {2} - target, {3} - mode, {4} - command to confirm")
       public String DATABASE_CONFIRM = "{PRFX} &eYou are about to &6{0} &eaccounts from &6{1} &eto &6{2} &ewith mode &6{3}&e."
