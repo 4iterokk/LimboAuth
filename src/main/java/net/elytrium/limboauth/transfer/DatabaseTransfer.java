@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -122,15 +123,9 @@ public final class DatabaseTransfer {
       throw new IllegalStateException("source database file " + from.display() + " does not exist");
     }
 
-    if (batchSize <= 0) {
-      batchSize = 1000;
-    }
-
     long startTime = System.currentTimeMillis();
     ConnectionSource sourceConnection = null;
-    ConnectionSource targetConnection = null;
     Dao<RegisteredPlayer, String> sourceDao = null;
-    Dao<RegisteredPlayer, String> targetDao = null;
     try {
       sourceConnection = this.open(from);
       sourceDao = this.dao(from, sourceConnection);
@@ -143,6 +138,42 @@ public final class DatabaseTransfer {
         this.plugin.migrateDb(sourceDao, from.type(), from.database());
       }
 
+      long total = sourceDao.countOf();
+      try (CloseableIterator<RegisteredPlayer> iterator = sourceDao.iterator()) {
+        return this.write(to, mode, batchSize, iterator, total, listener, startTime);
+      }
+    } finally {
+      this.close(from, sourceConnection, sourceDao);
+    }
+  }
+
+  /**
+   * Copies accounts from an SQL dump of the LimboAuth AUTH table. The file is parsed, not executed.
+   */
+  public Result importSql(Path file, Endpoint to, Mode mode, int batchSize, ProgressListener listener) throws Exception {
+    if (!Files.isRegularFile(file)) {
+      throw new IllegalStateException("file " + file.getFileName() + " does not exist");
+    }
+
+    long startTime = System.currentTimeMillis();
+    // Read the whole file first, so a broken dump does not leave the target half-written or wiped.
+    List<RegisteredPlayer> players = SqlDumpReader.read(file);
+    if (players.isEmpty()) {
+      throw new IllegalStateException("no accounts of the AUTH table found in " + file.getFileName());
+    }
+
+    return this.write(to, mode, batchSize, players.iterator(), players.size(), listener, startTime);
+  }
+
+  private Result write(Endpoint to, Mode mode, int batchSize, Iterator<RegisteredPlayer> source, long total,
+      ProgressListener listener, long startTime) throws Exception {
+    if (batchSize <= 0) {
+      batchSize = 1000;
+    }
+
+    ConnectionSource targetConnection = null;
+    Dao<RegisteredPlayer, String> targetDao = null;
+    try {
       targetConnection = this.open(to);
       if (!to.active()) {
         try {
@@ -171,22 +202,19 @@ public final class DatabaseTransfer {
         }
       }
 
-      long total = sourceDao.countOf();
       Counters counters = new Counters();
       long lastProgress = System.currentTimeMillis();
       List<RegisteredPlayer> batch = new ArrayList<>(batchSize);
-      try (CloseableIterator<RegisteredPlayer> iterator = sourceDao.iterator()) {
-        while (iterator.hasNext()) {
-          batch.add(iterator.next());
-          if (batch.size() >= batchSize) {
-            this.writeBatch(targetDao, batch, existing, mode, counters);
-            batch.clear();
+      while (source.hasNext()) {
+        batch.add(source.next());
+        if (batch.size() >= batchSize) {
+          this.writeBatch(targetDao, batch, existing, mode, counters);
+          batch.clear();
 
-            long now = System.currentTimeMillis();
-            if (listener != null && now - lastProgress >= PROGRESS_INTERVAL_MILLIS) {
-              lastProgress = now;
-              listener.onProgress(counters.processed(), total);
-            }
+          long now = System.currentTimeMillis();
+          if (listener != null && now - lastProgress >= PROGRESS_INTERVAL_MILLIS) {
+            lastProgress = now;
+            listener.onProgress(counters.processed(), total);
           }
         }
       }
@@ -197,7 +225,6 @@ public final class DatabaseTransfer {
 
       return new Result(counters.processed(), counters.inserted, counters.updated, counters.skipped, System.currentTimeMillis() - startTime);
     } finally {
-      this.close(from, sourceConnection, sourceDao);
       this.close(to, targetConnection, targetDao);
     }
   }
