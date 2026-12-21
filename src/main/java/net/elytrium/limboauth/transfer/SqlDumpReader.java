@@ -84,7 +84,8 @@ final class SqlDumpReader {
 
   private static InputStream open(Path file) throws IOException {
     InputStream input = Files.newInputStream(file);
-    if (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".gz")) {
+    Path fileName = file.getFileName();
+    if (fileName != null && fileName.toString().toLowerCase(Locale.ROOT).endsWith(".gz")) {
       return new GZIPInputStream(input);
     }
 
