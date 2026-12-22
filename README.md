@@ -51,6 +51,8 @@ Test server: [``ely.su``](https://hotmc.ru/minecraft-server-203216)
 - ***limboauth.admin.forceregister* | /forceregister** - Force Registration Account Command
 - ***limboauth.admin.forcelogin* | /forcelogin** - Force Login Account Command
 - ***limboauth.admin.reload* | /lauth reload** - Reload Plugin Command
+- ***limboauth.admin.check* | /lauth check** - Show Account Info (type, 2FA, dates, status, accounts with the same IP) Command
+- ***limboauth.admin.check.ip*** - Show IP Addresses In /lauth check
 - ***limboauth.admin.database* | /lauth database** - Database Import/Export Command
 - ***limboauth.admin.***\* - Gives All Admin Permissions
 

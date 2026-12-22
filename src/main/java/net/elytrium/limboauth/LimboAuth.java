@@ -558,6 +558,15 @@ public class LimboAuth {
     this.premiumCache.remove(username);
   }
 
+  /**
+   * Returns the time when the cached session was started, or null if the player has no cached session.
+   */
+  @Nullable
+  public Long getSessionStartTime(String lowercaseNickname) {
+    CachedSessionUser sessionUser = this.cachedAuthChecks.get(lowercaseNickname);
+    return sessionUser == null ? null : sessionUser.getCheckTime();
+  }
+
   public boolean needAuth(Player player) {
     String username = player.getUsername();
     String lowercaseUsername = username.toLowerCase(Locale.ROOT);

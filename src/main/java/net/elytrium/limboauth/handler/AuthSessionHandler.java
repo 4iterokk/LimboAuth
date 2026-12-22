@@ -408,6 +408,13 @@ public class AuthSessionHandler implements LimboSessionHandler {
     }
   }
 
+  /**
+   * Returns true if the player has entered the password and has to enter the 2FA code.
+   */
+  public boolean isTotpState() {
+    return this.totpState;
+  }
+
   public void finishLogin() {
     this.proxyPlayer.sendMessage(loginSuccessful);
     if (loginSuccessfulTitle != null) {

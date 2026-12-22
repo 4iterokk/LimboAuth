@@ -66,6 +66,8 @@ public class LimboAuthCommand extends RatelimitedCommand {
           .collect(Collectors.toList());
     } else if (Subcommand.DATABASE.getCommand().equalsIgnoreCase(args[0]) && Subcommand.DATABASE.hasPermission(source)) {
       return DatabaseSubcommand.suggest(args);
+    } else if (Subcommand.CHECK.getCommand().equalsIgnoreCase(args[0]) && Subcommand.CHECK.hasPermission(source)) {
+      return CheckSubcommand.suggest(this.plugin, args);
     } else {
       return ImmutableList.of();
     }
@@ -118,6 +120,8 @@ public class LimboAuthCommand extends RatelimitedCommand {
           parent.plugin.reload();
           source.sendMessage(LimboAuth.getSerializer().deserialize(Settings.IMP.MAIN.STRINGS.RELOAD));
         }),
+    CHECK("Show information about a player account.", Settings.IMP.MAIN.COMMAND_PERMISSION_STATE.CHECK,
+        (LimboAuthCommand parent, CommandSource source, String[] args) -> CheckSubcommand.execute(parent.plugin, source, args)),
     DATABASE("Import/export accounts between database types.", Settings.IMP.MAIN.COMMAND_PERMISSION_STATE.DATABASE,
         (LimboAuthCommand parent, CommandSource source, String[] args) -> DatabaseSubcommand.execute(parent.plugin, source, args));
 

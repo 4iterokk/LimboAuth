@@ -366,6 +366,10 @@ public class Settings extends YamlConfig {
       public CommandPermissionState RELOAD = CommandPermissionState.PERMISSION;
       @Comment("Permission: limboauth.admin.database")
       public CommandPermissionState DATABASE = CommandPermissionState.PERMISSION;
+      @Comment("Permission: limboauth.admin.check")
+      public CommandPermissionState CHECK = CommandPermissionState.PERMISSION;
+      @Comment("Show IP addresses in /limboauth check. Permission: limboauth.admin.check.ip")
+      public CommandPermissionState CHECK_IP = CommandPermissionState.PERMISSION;
       @Comment("Permission: limboauth.admin.help")
       public CommandPermissionState HELP = CommandPermissionState.TRUE;
     }
@@ -536,6 +540,55 @@ public class Settings extends YamlConfig {
       public String DATABASE_FAILED = "{PRFX} &cTransfer failed: &6{0}&c. See console for details.";
       @Comment("{0} - storage type, {1} - location, {2} - accounts count")
       public String DATABASE_INFO_LINE = "{PRFX} &6{0} &7({1}&7): &6{2} &7accounts";
+
+      public String CHECK_USAGE = "{PRFX} Usage: &6/limboauth check <nickname>";
+      @Comment("{0} - nickname")
+      public String CHECK_NOT_FOUND = "{PRFX} &cAccount &6{0} &cwas not found.";
+      @Comment("{0} - nickname")
+      public String CHECK_HEADER = "{PRFX} &eAccount &6{0}";
+      @Comment("{0} - check-type-password or check-type-premium")
+      public String CHECK_TYPE = "&7 Type: &f{0}";
+      public String CHECK_TYPE_PASSWORD = "password";
+      public String CHECK_TYPE_PREMIUM = "&6PREMIUM";
+      @Comment("{0} - check-totp-enabled or check-totp-disabled")
+      public String CHECK_TOTP = "&7 2FA: &f{0}";
+      public String CHECK_TOTP_ENABLED = "&aenabled";
+      public String CHECK_TOTP_DISABLED = "&cdisabled";
+      @Comment("{0} - check-date or check-unknown")
+      public String CHECK_REG_DATE = "&7 Registered: &f{0}";
+      @Comment("{0} - check-date or check-unknown")
+      public String CHECK_LOGIN_DATE = "&7 Last login: &f{0}";
+      @Comment("{0} - check-date or check-unknown")
+      public String CHECK_PASSWORD_DATE = "&7 Password changed: &f{0}";
+      @Comment("{0} - one of the check-status messages")
+      public String CHECK_STATUS = "&7 Status: &f{0}";
+      public String CHECK_STATUS_OFFLINE = "offline";
+      @Comment("{0} - server name")
+      public String CHECK_STATUS_ONLINE = "&aonline&f, server &6{0}";
+      public String CHECK_STATUS_CONNECTING = "&aonline&f, connecting to a server";
+      public String CHECK_STATUS_LOGIN = "&eentering password";
+      public String CHECK_STATUS_TOTP = "&eentering 2FA code";
+      @Comment("{0} - check-session-active or check-session-none")
+      public String CHECK_SESSION = "&7 Session: &f{0}";
+      @Comment("{0} - time since the session was started")
+      public String CHECK_SESSION_ACTIVE = "&aactive&f, started {0}";
+      public String CHECK_SESSION_NONE = "none";
+      @Comment("{0} - IP or check-unknown")
+      public String CHECK_REG_IP = "&7 Registration IP: &f{0}";
+      @Comment("{0} - IP or check-unknown")
+      public String CHECK_LOGIN_IP = "&7 Last login IP: &f{0}";
+      @Comment("{0} - nicknames, check-same-ip-more or check-same-ip-none")
+      public String CHECK_SAME_IP = "&7 Same IP: &f{0}";
+      public String CHECK_SAME_IP_NONE = "none";
+      @Comment("{0} - nicknames")
+      public String CHECK_SAME_IP_MORE = "{0} &7and more";
+      public String CHECK_UNKNOWN = "unknown";
+      @Comment("{0} - date, {1} - time since the date")
+      public String CHECK_DATE = "{0} &7({1})";
+      public String CHECK_AGO_SECONDS = "{0}s ago";
+      public String CHECK_AGO_MINUTES = "{0}m ago";
+      public String CHECK_AGO_HOURS = "{0}h ago";
+      public String CHECK_AGO_DAYS = "{0}d ago";
     }
   }
 
