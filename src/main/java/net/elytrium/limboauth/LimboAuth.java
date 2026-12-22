@@ -246,6 +246,9 @@ public class LimboAuth {
   @SuppressFBWarnings(value = "NP_NULL_ON_SOME_PATH", justification = "LEGACY_AMPERSAND can't be null in velocity.")
   public void reload() {
     Settings.IMP.reload(this.configFile, Settings.IMP.PREFIX);
+    // reload() only adds the options missing from an existing config (e.g. after a plugin update) to the file,
+    // their values in memory still contain raw {PRFX} and {NL}. Load the updated file to replace them.
+    Settings.IMP.load(this.configFile, Settings.IMP.PREFIX);
 
     if (!Settings.IMP.MAIN.ONLINE_MODE_NEED_AUTH_STRICT && !Settings.IMP.MAIN.SAVE_PREMIUM_ACCOUNTS) {
       Settings.IMP.MAIN.SAVE_PREMIUM_ACCOUNTS = true;
